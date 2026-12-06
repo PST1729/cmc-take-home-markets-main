@@ -1,4 +1,4 @@
-"""An active marketing authorisation (licence) held for a product in a territory."""
+"""An active marketing authorisation (licence) held for a product under an authority and framework."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from cmc_spec.core import DataModel, Reference, Strid
 from cmc_spec.models.product import ProductRef
 from cmc_spec.models.regulatory_authority import RegulatoryAuthorityRef
 from cmc_spec.models.regulatory_framework import RegulatoryFrameworkRef
-from cmc_spec.models.territory import TerritoryRef
 
 
 class AuthorisationRoute(StrEnum):
@@ -24,10 +23,9 @@ class AuthorisationRoute(StrEnum):
 
 
 class MarketingAuthorisation(DataModel):
-    """A customer's active product licence in a territory under an authority and framework."""
+    """A customer's active product licence; its territory derives from its authority."""
 
     product_strid: ProductRef
-    territory_strid: TerritoryRef
     authority_strid: RegulatoryAuthorityRef
     framework_strid: RegulatoryFrameworkRef
     route: AuthorisationRoute

@@ -13,7 +13,7 @@ Each concept has one name across `STORIES.md`, `cmc_spec/`, and `MEMO.md`:
 | `RegulatoryAuthority` | An agency that grants/oversees a `MarketingAuthorisation` and receives filings in a `Territory`. |
 | `RegulatoryFramework` | A governing post-approval change rule set (e.g., EU Variations, UK post-Brexit rules, Brazil Synthetic RDC 73/2016, Brazil Biologics RDC 913/2024, Singapore HSA) and whether its categories are verified. |
 | `ReportingCategory` | A concrete filing/reporting tier within a `RegulatoryFramework` (e.g., US `PAS`, EU `IB`, Singapore `MIV-2-NOTIFICATION`), mapped to a normalized `RegulatoryModel`. |
-| `MarketingAuthorisation` | A customer's active licence for a `Product` in a `Territory`, overseen by a `RegulatoryAuthority` under a `RegulatoryFramework` and `AuthorisationRoute`. |
+| `MarketingAuthorisation` | A customer's active licence for a `Product`, overseen by a `RegulatoryAuthority` (which determines its `Territory`) under a `RegulatoryFramework` and `AuthorisationRoute`. |
 | `ChangeClassification` | One assessment line on a `Change` for one `MarketingAuthorisation`, recording `ClassificationStatus`, optional `ReportingCategory`, and rationale. |
 
 ---
@@ -35,9 +35,9 @@ Each concept has one name across `STORIES.md`, `cmc_spec/`, and `MEMO.md`:
 4. **Recording classifications & exceptions:**
    - Standard cases receive a `CONFIRMED` classification with a `ReportingCategory` from that licence's framework and a short rationale.
    - Unlisted/unforeseen changes requiring regulator classification advice (e.g., EU Article 5, SAHPRA Z-code, Swissmedic unlisted changes) are recorded as `AWAITING_ADVICE` rather than forced into a guess.
-   - Markets whose primary-source framework/categories are not yet established (e.g., Cambodia, Lao PDR, Myanmar, Timor-Leste per `E4`; Argentina biologicals under Disp. 4351/2026 until categories are extracted) stay explicitly `UNVERIFIED_FRAMEWORK`.
+   - Markets whose primary-source framework/categories are not yet established (e.g., Cambodia, Lao PDR, Myanmar, Timor-Leste per `E4`; Argentina biologicals under Disp. 4351/2026 until categories are extracted) remain `PENDING` and are surfaced as unverified-framework blockers derived from `RegulatoryFramework.status == UNVERIFIED`.
    - Licences unaffected by the technical scope of the change (e.g., EU-only secondary packaging site not registered on the US NDA) are recorded as `NOT_APPLICABLE`.
-5. **Global impact roll-up:** Global CMC Lead summarizes all `ChangeClassification`s by normalized `RegulatoryModel` so Manufacturing knows immediately which markets block shipping (`PRIOR_APPROVAL`, `REGISTRATION`), require a standstill (`NOTIFY_THEN_WAIT`), allow immediate implementation (`NOTIFY_AT_IMPLEMENTATION`, `DO_AND_DOCUMENT`, `PQS_NO_FILING`), or remain unresolved (`PENDING`, `AWAITING_ADVICE`, `UNVERIFIED_FRAMEWORK`).
+5. **Global impact roll-up:** Global CMC Lead summarizes all `ChangeClassification`s by normalized `RegulatoryModel` so Manufacturing knows immediately which markets block shipping (`PRIOR_APPROVAL`, `REGISTRATION`), require a standstill (`NOTIFY_THEN_WAIT`), allow immediate implementation (`NOTIFY_AT_IMPLEMENTATION`, `DO_AND_DOCUMENT`, `PQS_NO_FILING`), or remain unresolved (`PENDING`—including `UNVERIFIED` frameworks—and `AWAITING_ADVICE`).
 
 ### Where It Goes Wrong Today
 - **Missed or double-counted European coverage:** Teams forget Norway (EEA) is covered by an EU Centralised MA, or mistakenly spawn 30 separate country assessments for a single Centralised licence.
@@ -87,21 +87,20 @@ Each concept has one name across `STORIES.md`, `cmc_spec/`, and `MEMO.md`:
 - `EU` `IA` and `UK` `IA` are distinct `ReportingCategory` records with distinct `strid`s pointing to `EU_VARIATIONS` and `UK_MHRA` respectively.
 - `SG_HSA` includes the 6 primary-source HSA categories from `E4` (`MAV-1`, `MAV-2`, `MIV-1`, `MIV-2-NOTIFICATION`, `MIV-2-DO-AND-TELL`, `NO-NOTIFICATION`).
 - Non-category mechanisms (`CP`, `PACMP`, `RELIANCE`), inquiry placeholders (`ART5`, `Z`, `OTHER`), renewals (`MX-PRORROGA`), and framework names (`AR-BIO-4351-2026`) are rejected from `ReportingCategory`.
-- Any `ReportingCategory` referencing a `RegulatoryFramework` with `status = UNVERIFIED` fails validation (no guessed categories for unverified frameworks).
+- Any `ReportingCategory` referencing a `RegulatoryFramework` with `status = UNVERIFIED` fails `cmc_spec.checks.validate_reference_data` (no guessed categories for unverified frameworks).
 
 ---
 
 ### Story 4 — Register Where Each Product Is Licensed
 **As a** Global CMC Regulatory Lead,  
-**I want** to maintain each `Product`'s active `MarketingAuthorisation`s with territory, authority, governing framework, route, and licence number,  
-**so that** the system maintains an accurate licensing footprint per product.
+**I want** to maintain each `Product`'s active `MarketingAuthorisation`s with authority, governing framework, route, and licence number,  
+**so that** the system maintains an accurate licensing footprint per product without duplicating derivable territory fields.
 
 **Acceptance Criteria:**
-- A `MarketingAuthorisation` references `product_strid` (`ProductRef`), `territory_strid` (`TerritoryRef`), `authority_strid` (`RegulatoryAuthorityRef`), `framework_strid` (`RegulatoryFrameworkRef`), `route` (`AuthorisationRoute`: `CENTRALISED`, `MRP`, `DCP`, `NATIONAL`), and `licence_number` (non-empty `str`).
-- Validation fails if `territory_strid` is not in the referenced `RegulatoryFramework.territory_strids` (e.g., cannot assign `BR_SYNTHETIC` to a US licence).
-- Validation fails if `authority.territory_strid != territory_strid` (e.g., cannot assign `FR_ANSM` to a `DE` licence).
-- Validation fails if `route == CENTRALISED` for a national-only territory without `covered_territory_strids` (e.g., `US` or `DE` cannot use `CENTRALISED`; `EU_EEA` can).
-- A synthetic product and a biological product in Brazil can each hold a `MarketingAuthorisation` in `BR` under `BR_ANVISA` pointing to `BR_SYNTHETIC` and `BR_BIOLOGICAL` respectively.
+- A `MarketingAuthorisation` references `product_strid` (`ProductRef`), `authority_strid` (`RegulatoryAuthorityRef`), `framework_strid` (`RegulatoryFrameworkRef`), `route` (`AuthorisationRoute`: `CENTRALISED`, `MRP`, `DCP`, `NATIONAL`), and `licence_number` (non-empty `str`); its `Territory` is derived via `authority_strid` → `RegulatoryAuthority.territory_strid`.
+- `cmc_spec.checks.validate_authorisations` fails if the authority's `territory_strid` is not in the referenced `RegulatoryFramework.territory_strids` (e.g., cannot pair `US_FDA` with `BR_SYNTHETIC`).
+- `cmc_spec.checks.validate_authorisations` fails if `route == CENTRALISED` for an authority whose `Territory` has empty `covered_territory_strids` (e.g., `US_FDA` or `DE_BFARM` cannot use `CENTRALISED`; `EU_EC_EMA` can).
+- A synthetic product and a biological product in Brazil can each hold a `MarketingAuthorisation` under `BR_ANVISA` pointing to `BR_SYNTHETIC` and `BR_BIOLOGICAL` respectively.
 
 ---
 
@@ -123,10 +122,10 @@ Each concept has one name across `STORIES.md`, `cmc_spec/`, and `MEMO.md`:
 **so that** every market ends with an explicit, framework-valid decision or documented exception.
 
 **Acceptance Criteria:**
-- Each `ChangeClassification` references `change_strid` (`ChangeRef`), `authorisation_strid` (`MarketingAuthorisationRef`), `status` (`ClassificationStatus`: `PENDING`, `CONFIRMED`, `AWAITING_ADVICE`, `UNVERIFIED_FRAMEWORK`, `NOT_APPLICABLE`), optional `reporting_category_strid` (`ReportingCategoryRef | None`), and `rationale` (`str`).
-- When `status == CONFIRMED`, `reporting_category_strid` is required, must belong to the `MarketingAuthorisation`'s `framework_strid`, and that framework must have `status == VERIFIED`; violating any of these fails validation.
-- When `status != CONFIRMED`, `reporting_category_strid` must be `None` (prevents stale categories on `NOT_APPLICABLE`, `AWAITING_ADVICE`, or `UNVERIFIED_FRAMEWORK` lines).
-- For licences under an `UNVERIFIED` framework (e.g., Cambodia, Timor-Leste, or Argentina biologics), `CONFIRMED` is disallowed; the line must use `UNVERIFIED_FRAMEWORK` (or `NOT_APPLICABLE` if the change doesn't touch the product details there).
+- Each `ChangeClassification` references `change_strid` (`ChangeRef`), `authorisation_strid` (`MarketingAuthorisationRef`), `status` (`ClassificationStatus`: `PENDING`, `CONFIRMED`, `AWAITING_ADVICE`, `NOT_APPLICABLE`), optional `reporting_category_strid` (`ReportingCategoryRef | None`), and `rationale` (`str`).
+- When `status == CONFIRMED`, `reporting_category_strid` is required by `ChangeClassification` model validation, and `cmc_spec.checks.validate_classifications` enforces that it belongs to the `MarketingAuthorisation`'s `framework_strid` and that the framework has `status == VERIFIED`.
+- When `status != CONFIRMED`, `reporting_category_strid` must be `None` (enforced by `ChangeClassification` model validation).
+- For licences under an `UNVERIFIED` framework (e.g., Cambodia, Timor-Leste, or Argentina biologics), `CONFIRMED` is rejected by `cmc_spec.checks.validate_classifications`; the line stays `PENDING` (or `NOT_APPLICABLE` if the change doesn't touch that licence).
 - Unforeseen changes requiring regulator classification inquiry (e.g., EU Article 5, SAHPRA Z-code) are recorded as `AWAITING_ADVICE` with explanation in `rationale`.
 
 ---
@@ -138,5 +137,5 @@ Each concept has one name across `STORIES.md`, `cmc_spec/`, and `MEMO.md`:
 
 **Acceptance Criteria:**
 - Every `CONFIRMED` `ChangeClassification` resolves via `reporting_category_strid` → `ReportingCategory.regulatory_model` (`PRIOR_APPROVAL`, `REGISTRATION`, `NOTIFY_THEN_WAIT`, `NOTIFY_AT_IMPLEMENTATION`, `DO_AND_DOCUMENT`, `PQS_NO_FILING`) without duplicating `regulatory_model` on `ChangeClassification`.
-- The roll-up surfaces any `PENDING`, `AWAITING_ADVICE`, or `UNVERIFIED_FRAMEWORK` `ChangeClassification` as an unresolved gate rather than silently treating it as non-blocking.
+- The roll-up (`cmc_spec.checks.rollup_change_impact`) surfaces `PENDING` (computing `PENDING_UNVERIFIED_FRAMEWORK` when `RegulatoryFramework.status == UNVERIFIED`) and `AWAITING_ADVICE` lines as unresolved gates rather than silently treating them as non-blocking.
 - A change classified as `EU` `IA` (`DO_AND_DOCUMENT`), `US` `PAS` (`PRIOR_APPROVAL`), `SG` `MIV-2-NOTIFICATION` (`NOTIFY_THEN_WAIT`), and `SG` `NO-NOTIFICATION` (`PQS_NO_FILING`) groups accurately under their normalized action tiers while displaying each jurisdiction's exact `local_code` and `RegulatoryAuthority`.
