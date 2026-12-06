@@ -1,4 +1,4 @@
-"""An active marketing authorisation (licence) held for a product under an authority and framework."""
+"""An active MarketingAuthorisation held for a product under an authority and framework."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ class AuthorisationRoute(StrEnum):
 
 
 class MarketingAuthorisation(DataModel):
-    """A customer's active product licence; its territory derives from its authority."""
+    """A customer's active MarketingAuthorisation; its territory derives from its authority."""
 
     product_strid: ProductRef
     authority_strid: RegulatoryAuthorityRef

@@ -117,7 +117,7 @@ def authorisations_covering_territory(
     authorities: Sequence[RegulatoryAuthority],
     territories: Sequence[Territory],
 ) -> tuple[MarketingAuthorisation, ...]:
-    """Return active licences covering a target territory directly or via supranational coverage."""
+    """Return active MarketingAuthorisations covering a target territory directly or via supranational coverage."""
     a_by_id = {a.strid: a for a in authorities}
     t_by_id = {t.strid: t for t in territories}
     matches = []

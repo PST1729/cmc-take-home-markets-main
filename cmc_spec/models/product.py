@@ -1,4 +1,4 @@
-"""A medicinal product the customer holds licences for."""
+"""A medicinal product the customer holds MarketingAuthorisations for."""
 
 from __future__ import annotations
 

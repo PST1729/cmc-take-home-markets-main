@@ -1,4 +1,4 @@
-"""Worked example products, licences, changes, and classifications exercising the evidence cases."""
+"""Worked example products, MarketingAuthorisations, changes, and classifications exercising the evidence cases."""
 
 from __future__ import annotations
 
