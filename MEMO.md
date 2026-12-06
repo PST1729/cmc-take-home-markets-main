@@ -2,10 +2,10 @@
 
 ## Core Concepts & Why
 
-- **Territory vs. clusters:** Decomposes `LATAM` and `ASEAN` into sovereign territories (`E4`: nobody files with `ACCSQ-PPWG`); `EU_EEA` lists `covered_territory_strids` (`DE`, `FR`, `NO`) so Centralised MAs resolve coverage without duplicate assessments.
-- **Framework-scoped categories:** `ReportingCategory` belongs to a `RegulatoryFramework`, keeping `IA`/`IB`/`II` distinct across EU, UK, CH, SA, and ZA, splitting Brazil/Argentina synthetic vs. biological schemes, and normalizing to `RegulatoryModel`.
-- **Primary-source fidelity (`E4` over `E2`):** Seeds Singapore's 6 `HSA` codes from `E4` (absent from `E3`) and marks `KH`, `LA`, `MM`, `TL` (omitted in `E2`), and `AR_BIOLOGICAL` (`Disp. 4351/2026`) `UNVERIFIED` with zero guessed categories.
-- **Minimal fields & cross-model checks:** Excludes downgrade tools (`CP`, `PACMP`, `RELIANCE`), renewals (`MX-PRORROGA`), and inquiries (`ART5`, `Z`, `OTHER`). Territory derives from `authority_strid`, unverified blocks derive from `RegulatoryFramework.status`, and `cmc_spec/checks.py` enforces cross-model rules.
+- **Territory vs. clusters:** Splits `LATAM`/`ASEAN` into countries; `EU_EEA` covers `DE`, `FR`, `NO` via `covered_territory_strids`.
+- **Framework-scoped categories:** `ReportingCategory` belongs to `RegulatoryFramework`, keeping `IA`/`IB`/`II` distinct across EU/UK/CH/SA/ZA and splitting BR/AR biologics.
+- **Primary-source fidelity (`E4`):** Seeds Singapore `HSA` codes (`E4`); marks `KH`, `LA`, `MM`, `TL`, and `AR_BIOLOGICAL` `UNVERIFIED`.
+- **Minimal schema & checks:** Drops `CP`/`PACMP`/`RELIANCE`/`MX-PRORROGA`/`ART5` and computable fields; `cmc_spec/checks.py` enforces cross-model rules.
 
 ## v1 Data Model
 
@@ -22,19 +22,19 @@
 
 | Omitted Edge Case | How v1 Copes | Trigger to Model |
 |---|---|---|
-| Modifiers (`CP`, `PACMP`, `RELIANCE`) | Pick resulting category; cite basis in `rationale`. | Automated classification or RRA dependency gating. |
-| China provincial MPA (`CN_REC`) | Licence uses `CN_NMPA`; description notes *Bei'an*. | Post-classification filing routing (v2). |
-| EU `MRP`/`DCP` & 2024/1701 worksharing | National MAs share `EU_VARIATIONS` and route. | Submission bundling (out of scope). |
-| CH–LI union & unseeded 24 EU / 2 EEA states | Only the 24 in-scope territories are seeded. | Customer holds a national MA there. |
-| `Product.modality` (`CHEMICAL`/`BIOLOGICAL`) | `framework_strid` chosen on `MarketingAuthorisation`. | Auto-defaulting framework on licence creation. |
+| Modifiers (`CP`, `PACMP`, `RELIANCE`) | Pick resulting category; cite in `rationale`. | Automated rules or RRA gating. |
+| China provincial MPA (`CN_REC`) | `MarketingAuthorisation` uses `CN_NMPA`; *Bei'an* in description. | Filing-plan routing (v2). |
+| EU `MRP`/`DCP` & 2024/1701 worksharing | National `MarketingAuthorisation`s share `EU_VARIATIONS` and route. | Submission bundling (out of scope). |
+| CH–LI union & unseeded 24 EU / 2 EEA states | Only 24 in-scope territories seeded. | `MarketingAuthorisation` held there. |
+| `Product.modality` (`CHEMICAL`/`BIOLOGICAL`) | `framework_strid` chosen on `MarketingAuthorisation`. | Auto-defaulting framework on setup. |
 
 ## Open Questions & Owners
 
-1. **Unverified ASEAN (`KH`, `LA`, `MM`, `TL`) & `BN`:** Confirm AVG adoption in primary texts. *(Regulatory Intelligence)*
-2. **Biologics gaps (`AR Disp. 4351/2026`, `MY DRGD`, `MX`):** Supply tier codes and `RegulatoryModel` mappings. *(Regulatory Intelligence + Affiliate RA)*
-3. **Evidence reconciliations:** Confirm `US PQS-NOFILE` picklist use, `UK`/`CH` `EXT` and `SAHPRA CV` mapping, and `IA_IN`/`MaV-PH1/2` labels. *(Regulatory Intelligence + Product)*
-4. **Licence register ingestion:** Sync `MarketingAuthorisation` from RIM exports vs. manual entry. *(Product + Engineering)*
+1. **Unverified ASEAN (`KH`, `LA`, `MM`, `TL`) & `BN`:** Confirm primary variation guidelines. *(Regulatory Intelligence)*
+2. **Biologics (`AR Disp. 4351/2026`, `MY DRGD`, `MX`):** Supply tier codes and mappings. *(Regulatory Intelligence + Affiliate RA)*
+3. **Evidence reconciliations:** Confirm `PQS-NOFILE`, `EXT`/`CV` tiers, and `IA_IN`/`MaV-PH` labels. *(Regulatory Intelligence + Product)*
+4. **Register ingestion:** Sync `MarketingAuthorisation` from RIM vs. manual entry. *(Product + Engineering)*
 
 ## Next Steps
 
-Resolve the open ASEAN/biologics gaps with Regulatory Intelligence, validate `MarketingAuthorisation` onboarding against customer RIM exports, and add an optional `Product` modality default if needed.
+Confirm open ASEAN/biologics rules with Regulatory Intelligence and validate `MarketingAuthorisation` onboarding against customer RIM exports.
